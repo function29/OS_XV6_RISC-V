@@ -29,6 +29,7 @@ int sleep(int);
 int uptime(void);
 int trace(int);
 int sysinfo(struct sysinfo *);
+int execprint(const char*, char**);
 #ifdef LAB_NET
 int bind(uint32);
 int unbind(uint32);

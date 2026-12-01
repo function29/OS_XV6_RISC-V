@@ -38,6 +38,7 @@ entry("sleep");
 entry("uptime");
 entry("trace");
 entry("sysinfo");
+entry("execprint");
 entry("bind");
 entry("unbind");
 entry("send");

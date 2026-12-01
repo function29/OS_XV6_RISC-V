@@ -30,6 +30,7 @@ void            consputc(int);
 
 // exec.c
 int             exec(char*, char**);
+int             execprint(char*, char**);
 
 // file.c
 struct file*    filealloc(void);

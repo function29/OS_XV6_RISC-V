@@ -431,8 +431,8 @@ sys_chdir(void)
   return 0;
 }
 
-uint64
-sys_exec(void)
+static uint64
+do_exec(int print_pgtbl)
 {
   char path[MAXPATH], *argv[MAXARG];
   int i;
@@ -461,7 +461,7 @@ sys_exec(void)
       goto bad;
   }
 
-  int ret = exec(path, argv);
+  int ret = print_pgtbl ? execprint(path, argv) : exec(path, argv);
 
   for(i = 0; i < NELEM(argv) && argv[i] != 0; i++)
     kfree(argv[i]);
@@ -472,6 +472,18 @@ sys_exec(void)
   for(i = 0; i < NELEM(argv) && argv[i] != 0; i++)
     kfree(argv[i]);
   return -1;
+}
+
+uint64
+sys_exec(void)
+{
+  return do_exec(0);
+}
+
+uint64
+sys_execprint(void)
+{
+  return do_exec(1);
 }
 
 uint64

@@ -167,3 +167,40 @@ sys_sysinfo(void)
   release(&sysinfo_lock);
   return 0;
 }
+
+uint64
+sys_pgaccess(void)
+{
+  uint64 base;
+  int len;
+  uint64 mask_addr;
+
+  argaddr(0, &base);
+  argint(1, &len);
+  argaddr(2, &mask_addr);
+
+  if(len < 0 || len > 64)
+    return -1;
+
+  struct proc *p = myproc();
+  uint64 mask = 0;
+
+  for(int i = 0; i < len; i++) {
+    uint64 va = PGROUNDDOWN(base) + (uint64)i * PGSIZE;
+    if(va >= MAXVA)
+      return -1;
+    pte_t *pte = walk(p->pagetable, va, 0);
+    if(pte != 0 && (*pte & PTE_V) && (*pte & PTE_U) && (*pte & PTE_A)) {
+      mask |= (1UL << i);
+      *pte &= ~PTE_A;
+    }
+  }
+
+  sfence_vma();
+
+  int copy_bytes = (len <= 32) ? sizeof(uint32) : sizeof(uint64);
+  if(copyout(p->pagetable, mask_addr, (char *)&mask, copy_bytes) < 0)
+    return -1;
+
+  return 0;
+}

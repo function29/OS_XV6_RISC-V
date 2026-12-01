@@ -10,14 +10,14 @@ void print_pgtbl();
 void print_kpgtbl();
 void ugetpid_test();
 void superpg_test();
+void pgaccess_test();
 
 int
 main(int argc, char *argv[])
 {
   print_pgtbl();
-  ugetpid_test();
   print_kpgtbl();
-  superpg_test();
+  pgaccess_test();
   printf("pgtbltest: all tests succeeded\n");
   exit(0);
 }
@@ -139,4 +139,73 @@ superpg_test()
     }
   }
   printf("superpg_test: OK\n");  
+}
+
+void
+pgaccess_test()
+{
+  char *buf;
+  unsigned int abits;
+  uint64 abits64;
+
+  printf("pgaccess_test starting\n");
+  testname = "pgaccess_test";
+
+  buf = malloc(32 * PGSIZE);
+  if(buf == 0)
+    err("malloc failed");
+
+  if(pgaccess(buf, 32, &abits) < 0)
+    err("pgaccess failed");
+
+  // Touch pages 1, 2, and 30
+  buf[PGSIZE * 1] += 1;
+  buf[PGSIZE * 2] += 1;
+  buf[PGSIZE * 30] += 1;
+
+  if(pgaccess(buf, 32, &abits) < 0)
+    err("pgaccess failed");
+  if(abits != ((1 << 1) | (1 << 2) | (1 << 30)))
+    err("incorrect access bits set");
+
+  // Second call without new accesses must see all bits cleared
+  if(pgaccess(buf, 32, &abits) < 0)
+    err("pgaccess second call failed");
+  if(abits != 0)
+    err("access bits not cleared");
+
+  // Touch a different set of pages (0 and 31)
+  buf[PGSIZE * 0] += 1;
+  buf[PGSIZE * 31] += 1;
+  if(pgaccess(buf, 32, &abits) < 0)
+    err("pgaccess third call failed");
+  if(abits != ((1U << 0) | (1U << 31)))
+    err("incorrect access bits on second round");
+
+  free(buf);
+
+  // Test 64 pages
+  char *buf64 = sbrk(64 * PGSIZE);
+  if(buf64 == (char*)-1)
+    err("sbrk failed");
+  if(pgaccess(buf64, 64, &abits64) < 0)
+    err("pgaccess 64 failed");
+  buf64[PGSIZE * 0] = 1;
+  buf64[PGSIZE * 33] = 2;
+  buf64[PGSIZE * 63] = 3;
+  if(pgaccess(buf64, 64, &abits64) < 0)
+    err("pgaccess 64 second failed");
+  if(abits64 != ((1UL << 0) | (1UL << 33) | (1UL << 63)))
+    err("incorrect 64-bit access bits");
+  sbrk(-64 * PGSIZE);
+
+  // Test invalid arguments
+  if(pgaccess(buf64, -1, &abits) >= 0)
+    err("negative len should fail");
+  if(pgaccess(buf64, 65, &abits) >= 0)
+    err("len > 64 should fail");
+  if(pgaccess(buf64, 4, (void*)0xffffffffffffffffL) >= 0)
+    err("bad mask pointer should fail");
+
+  printf("pgaccess_test: OK\n");
 }

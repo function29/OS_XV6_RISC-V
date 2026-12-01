@@ -30,6 +30,7 @@ int uptime(void);
 int trace(int);
 int sysinfo(struct sysinfo *);
 int execprint(const char*, char**);
+int pgaccess(void *base, int len, void *mask);
 #ifdef LAB_NET
 int bind(uint32);
 int unbind(uint32);

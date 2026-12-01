@@ -39,6 +39,7 @@ entry("uptime");
 entry("trace");
 entry("sysinfo");
 entry("execprint");
+entry("pgaccess");
 entry("bind");
 entry("unbind");
 entry("send");

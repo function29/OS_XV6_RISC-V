@@ -12,6 +12,7 @@
 #include "file.h"
 #include "stat.h"
 #include "proc.h"
+#include "sysinfo.h"
 
 struct devsw devsw[NDEV];
 struct {
@@ -178,5 +179,29 @@ filewrite(struct file *f, uint64 addr, int n)
   }
 
   return ret;
+}
+
+// Collect information of all open files in the system file table.
+int
+collect_file_info(struct file_info *finfo_list, void **f_ptrs, int max_files)
+{
+  int count = 0;
+  acquire(&ftable.lock);
+  for(int i = 0; i < NFILE && count < max_files; i++) {
+    struct file *f = &ftable.file[i];
+    if(f->ref > 0) {
+      finfo_list[count].index = i;
+      finfo_list[count].type = (short)f->type;
+      finfo_list[count].readable = f->readable;
+      finfo_list[count].writable = f->writable;
+      finfo_list[count].ref = f->ref;
+      finfo_list[count].num_pids = 0;
+      if(f_ptrs)
+        f_ptrs[count] = (void*)f;
+      count++;
+    }
+  }
+  release(&ftable.lock);
+  return count;
 }
 

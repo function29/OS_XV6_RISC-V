@@ -3,6 +3,7 @@ typedef unsigned long size_t;
 typedef long int off_t;
 #endif
 struct stat;
+struct sysinfo;
 
 // system calls
 int fork(void);
@@ -27,6 +28,7 @@ char* sbrk(int);
 int sleep(int);
 int uptime(void);
 int trace(int);
+int sysinfo(struct sysinfo *);
 #ifdef LAB_NET
 int bind(uint32);
 int unbind(uint32);

@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sysinfo.h"
 
 struct cpu cpus[NCPU];
 
@@ -147,6 +148,7 @@ found:
   p->context.sp = p->kstack + PGSIZE;
 
   p->trace_mask = 0;
+  p->num_sched = 0;
 
   return p;
 }
@@ -171,6 +173,7 @@ freeproc(struct proc *p)
   p->killed = 0;
   p->xstate = 0;
   p->trace_mask = 0;
+  p->num_sched = 0;
   p->state = UNUSED;
 }
 
@@ -468,6 +471,7 @@ scheduler(void)
         // to release its lock and then reacquire it
         // before jumping back to us.
         p->state = RUNNING;
+        p->num_sched++;
         c->proc = p;
         swtch(&c->context, &p->context);
 
@@ -698,4 +702,55 @@ procdump(void)
     printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
   }
+}
+
+// Collect information for all non-UNUSED processes and associate open files.
+int
+collect_proc_info(struct sysinfo *info, void **file_ptrs, int num_files)
+{
+  struct proc *p;
+  int count = 0;
+
+  for(p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if(p->state != UNUSED) {
+      if(count < MAX_PROCESSES) {
+        struct proc_info *pi = &info->procs[count];
+        pi->pid = p->pid;
+        pi->state = (int)p->state;
+        pi->parent_pid = (p->parent ? p->parent->pid : 0);
+        pi->num_sched = p->num_sched;
+        pi->num_open_files = 0;
+
+        for(int fd = 0; fd < NOFILE && pi->num_open_files < MAX_PROC_FILES; fd++) {
+          void *f = (void*)p->ofile[fd];
+          if(f != 0) {
+            pi->open_fds[pi->num_open_files] = fd;
+            int f_idx = -1;
+            for(int k = 0; k < num_files; k++) {
+              if(file_ptrs[k] == f) {
+                f_idx = info->files[k].index;
+                int found = 0;
+                for(int m = 0; m < info->files[k].num_pids; m++) {
+                  if(info->files[k].pids[m] == p->pid) {
+                    found = 1;
+                    break;
+                  }
+                }
+                if(!found && info->files[k].num_pids < MAX_REF_PIDS) {
+                  info->files[k].pids[info->files[k].num_pids++] = p->pid;
+                }
+                break;
+              }
+            }
+            pi->file_indices[pi->num_open_files] = f_idx;
+            pi->num_open_files++;
+          }
+        }
+        count++;
+      }
+    }
+    release(&p->lock);
+  }
+  return count;
 }

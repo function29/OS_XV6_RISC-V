@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "sysinfo.h"
 
 uint64
 sys_exit(void)
@@ -130,5 +131,38 @@ sys_trace(void)
   int mask;
   argint(0, &mask);
   myproc()->trace_mask = mask;
+  return 0;
+}
+
+uint64
+sys_sysinfo(void)
+{
+  uint64 uaddr;
+  argaddr(0, &uaddr);
+
+  static struct sysinfo kinfo;
+  static void *file_ptrs[MAX_SYSTEM_FILES];
+  static struct spinlock sysinfo_lock;
+  static int lock_initialized = 0;
+
+  if(!lock_initialized) {
+    initlock(&sysinfo_lock, "sysinfo");
+    lock_initialized = 1;
+  }
+
+  acquire(&sysinfo_lock);
+  memset(&kinfo, 0, sizeof(kinfo));
+  memset(file_ptrs, 0, sizeof(file_ptrs));
+
+  kinfo.num_files = collect_file_info(kinfo.files, file_ptrs, MAX_SYSTEM_FILES);
+  kinfo.num_procs = collect_proc_info(&kinfo, file_ptrs, kinfo.num_files);
+
+  struct proc *p = myproc();
+  if(copyout(p->pagetable, uaddr, (char *)&kinfo, sizeof(kinfo)) < 0) {
+    release(&sysinfo_lock);
+    return -1;
+  }
+
+  release(&sysinfo_lock);
   return 0;
 }

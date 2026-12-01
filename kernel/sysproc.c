@@ -154,6 +154,7 @@ sys_sysinfo(void)
   memset(&kinfo, 0, sizeof(kinfo));
   memset(file_ptrs, 0, sizeof(file_ptrs));
 
+  kinfo.freemem = freemem();
   kinfo.num_files = collect_file_info(kinfo.files, file_ptrs, MAX_SYSTEM_FILES);
   kinfo.num_procs = collect_proc_info(&kinfo, file_ptrs, kinfo.num_files);
 

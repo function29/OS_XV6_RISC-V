@@ -1,4 +1,5 @@
 #include "kernel/types.h"
+#include "kernel/riscv.h"
 #include "kernel/stat.h"
 #include "kernel/fcntl.h"
 #include "kernel/sysinfo.h"
@@ -62,6 +63,7 @@ print_sysinfo(struct sysinfo *info, const char *title)
   printf("\n======================================================================\n");
   printf("  SYSINFO REPORT: %s\n", title);
   printf("======================================================================\n");
+  printf("\n[0] FREE PHYSICAL MEMORY: %lu bytes (%lu pages)\n", info->freemem, info->freemem / PGSIZE);
 
   printf("\n[1] OPEN FILES IN SYSTEM (Total: %d)\n", info->num_files);
   printf("Idx | Type    | Mode | Ref | Referencing Process PIDs\n");
@@ -370,11 +372,56 @@ test_scheduling_events(void)
   printf("PASSED: Scheduling events properly incremented and tracked.\n");
 }
 
+void
+test_freemem()
+{
+  printf("\n>>> TEST 8: Free Memory Tracking (freemem)...\n");
+  if(sysinfo(&g_info) < 0) {
+    printf("FAILED: sysinfo failed\n");
+    exit(1);
+  }
+  uint64 free_before = g_info.freemem;
+  if(free_before == 0 || (free_before % PGSIZE) != 0) {
+    printf("FAILED: invalid freemem %lu\n", free_before);
+    exit(1);
+  }
+
+  int npages = 10;
+  char *p = sbrk(npages * PGSIZE);
+  if(p == (char*)-1) {
+    printf("FAILED: sbrk allocate failed\n");
+    exit(1);
+  }
+
+  if(sysinfo(&g_info) < 0) exit(1);
+  uint64 free_after_alloc = g_info.freemem;
+  printf("freemem before sbrk(+10 pages): %lu, after: %lu (diff: %lu bytes)\n",
+         free_before, free_after_alloc, free_before - free_after_alloc);
+  if(free_before - free_after_alloc < (uint64)npages * PGSIZE) {
+    printf("FAILED: freemem did not decrease by at least %d bytes\n", npages * PGSIZE);
+    exit(1);
+  }
+
+  if(sbrk(-npages * PGSIZE) == (char*)-1) {
+    printf("FAILED: sbrk deallocate failed\n");
+    exit(1);
+  }
+
+  if(sysinfo(&g_info) < 0) exit(1);
+  uint64 free_after_free = g_info.freemem;
+  printf("freemem after sbrk(-10 pages): %lu\n", free_after_free);
+  if(free_after_free != free_before) {
+    printf("FAILED: freemem did not return to %lu (got %lu)\n", free_before, free_after_free);
+    exit(1);
+  }
+  printf("PASSED: Free memory properly tracked across allocation and deallocation.\n");
+}
+
 int
 main(int argc, char *argv[])
 {
   printf("======================================================================\n");
-  printf("           PROJECT 1: FILE & PROCESS MANAGEMENT TEST SUITE            \n");
+  printf("           PROJECT 2: MEMORY & SYSINFO TEST SUITE                     \n");
   printf("                    SYSTEM CALL: sysinfo()                            \n");
   printf("======================================================================\n");
 
@@ -384,9 +431,10 @@ main(int argc, char *argv[])
   test_pipes();
   test_fork_and_process_sharing();
   test_scheduling_events();
+  test_freemem();
 
   printf("\n======================================================================\n");
-  printf("   ALL 7 TEST SUITES PASSED SUCCESSFULLY! FULL SPECIFICATION MET!   \n");
+  printf("   ALL 8 TEST SUITES PASSED SUCCESSFULLY! FULL SPECIFICATION MET!   \n");
   printf("======================================================================\n");
   exit(0);
 }

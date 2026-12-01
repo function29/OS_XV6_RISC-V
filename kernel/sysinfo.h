@@ -30,6 +30,7 @@ struct proc_info {
 
 // Top-level structure populated by the sysinfo() system call
 struct sysinfo {
+  uint64 freemem;                            // Amount of free physical memory (bytes)
   int num_files;                             // Total number of opening files in system
   struct file_info files[MAX_SYSTEM_FILES];  // List of opening files and their information
   int num_procs;                             // Total number of processes whose state is not UNUSED
@@ -37,3 +38,4 @@ struct sysinfo {
 };
 
 #endif
+
